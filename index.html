@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TextCutVideo — 実在の書籍・新聞から作るテキスト・マッチカット動画生成ツール</title>
+  <meta name="description" content="指定した単語を画面の中央に完全固定したまま、青空文庫・Project Gutenberg・Wikipedia・Internet Archiveなどの実在する書籍や新聞のページを高速で切り替える無料Web動画生成ツール。縦書き・MP4/WebM書き出し対応。" />
+  <meta property="og:title" content="TextCutVideo — テキスト・マッチカット動画生成スタジオ" />
+  <meta property="og:description" content="実在する古典文学・百科事典・新聞の紙面を高速でめくり、1つの単語だけを画面中央に固定し続ける映像をブラウザだけで無料生成。" />
+  <meta property="og:type" content="website" />
+  <style>
+    :root {
+      --bg: #0d0e11;
+      --panel: #16181d;
+      --card: #111317;
+      --border: #282c35;
+      --text: #eceff4;
+      --muted: #939aa6;
+      --accent: #e6a83a;
+      --accent-hover: #f3bc55;
+      --danger: #e05656;
+      --ok: #4cc38a;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    /* Top Navigation */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(13, 14, 17, 0.88);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .nav-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.02em;
+    }
+    .nav-badge {
+      font-size: 0.68rem;
+      background: rgba(230, 168, 58, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(230, 168, 58, 0.4);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.85rem;
+      transition: color 0.15s;
+    }
+    .nav-links a:hover { color: var(--text); }
+    .coffee-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #ffdd00;
+      color: #111 !important;
+      font-weight: 700;
+      font-size: 0.8rem !important;
+      padding: 6px 12px;
+      border-radius: 999px;
+      text-decoration: none;
+      transition: transform 0.12s;
+    }
+    .coffee-btn:hover { transform: translateY(-1px); }
+
+    /* Hero Section */
+    .hero {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 24px 28px;
+      text-align: center;
+    }
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 auto 14px;
+      font-size: clamp(1.7rem, 3.6vw, 2.65rem);
+      line-height: 1.25;
+      max-width: 820px;
+      letter-spacing: -0.01em;
+    }
+    .hero p {
+      margin: 0 auto 22px;
+      color: var(--muted);
+      font-size: 0.98rem;
+      max-width: 680px;
+    }
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .hero-btn {
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: #1f232c;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .hero-btn.primary {
+      background: var(--accent);
+      color: #111;
+      border-color: var(--accent);
+    }
+    .hero-btn:hover { filter: brightness(1.08); }
+
+    /* Studio Workspace */
+    .studio-container {
+      max-width: 1440px;
+      margin: 0 auto 48px;
+      padding: 0 20px;
+    }
+    .studio {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: grid;
+      grid-template-columns: 375px 1fr;
+      overflow: hidden;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    @media (max-width: 980px) {
+      .studio { grid-template-columns: 1fr; }
+    }
+
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .sec-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+    .group { display: flex; flex-direction: column; gap: 4px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 0.83rem;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    input[type="color"] {
+      width: 100%;
+      height: 32px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      cursor: pointer;
+    }
+    .chk {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.79rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .chk input { cursor: pointer; accent-color: var(--accent); }
+    .div { border: 0; border-top: 1px solid var(--border); margin: 2px 0; }
+
+    .btn-stack { display: flex; flex-direction: column; gap: 7px; }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    button.act {
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #252932;
+      color: var(--text);
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button.act:hover:not(:disabled) { background: #313642; }
+    button.act:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #111; border-color: var(--accent); }
+    button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+    button.export { background: var(--ok); color: #0c1812; border-color: var(--ok); }
+    button.export:hover:not(:disabled) { filter: brightness(1.08); }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+    .log-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.7rem;
+      color: #a4acb8;
+      max-height: 90px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      line-height: 1.4;
+    }
+
+    /* Stage */
+    .stage {
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #121419;
+    }
+    .canvas-wrap {
+      width: 100%;
+      background: #07080a;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 360px;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      max-height: 64vh;
+      width: auto;
+      height: auto;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.81rem;
+      color: var(--muted);
+    }
+    .progress-track {
+      flex: 1;
+      height: 6px;
+      background: #22252c;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+
+    /* Share Banner after Export */
+    .share-banner {
+      display: none;
+      background: rgba(76, 195, 138, 0.12);
+      border: 1px solid rgba(76, 195, 138, 0.35);
+      border-radius: 8px;
+      padding: 10px 14px;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.83rem;
+    }
+    .share-banner.show { display: flex; }
+    .share-x-btn {
+      background: #1d9bf0;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.78rem;
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+
+    .sources-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .sources-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .sources-header h2 { margin: 0; font-size: 0.86rem; color: var(--muted); }
+    .source-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 8px;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .source-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      line-height: 1.45;
+    }
+    .src-title { font-weight: 600; color: var(--text); margin-bottom: 2px; }
+    .src-meta { color: var(--muted); }
+    .source-item a { color: var(--accent); text-decoration: none; }
+    .source-item a:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.66rem;
+      background: #252933;
+      color: #d6dbe5;
+      margin-right: 4px;
+    }
+
+    /* Info / SEO Section */
+    .info-section {
+      max-width: 1120px;
+      margin: 0 auto 60px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 20px;
+    }
+    .info-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+    }
+    .info-card h3 {
+      margin: 0 0 8px;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+    .info-card p {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 24px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <a href="#" class="nav-logo">
+      TextCutVideo <span class="nav-badge">FREE STUDIO</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#studio">スタジオ</a>
+      <a href="#features">特徴・使い方</a>
+      <!-- ▼ ご自身の Buy Me a Coffee URL に差し替えてください -->
+      <a href="https://www.buymeacoffee.com/" target="_blank" rel="noopener" class="coffee-btn">
+        ☕ 開発を応援する
+      </a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="hero-eyebrow">100% Free • Browser-Based • No Watermark</div>
+    <h1>実在の書籍・新聞から作る<br>テキスト・マッチカット動画生成ツール</h1>
+    <p>
+      指定した1つの単語だけを画面の正中央に固定したまま、青空文庫・Project Gutenberg・Wikisource・Internet Archive・Wikipedia の実在する紙面を高速で切り替えます。登録不要・透かしなしでそのままSNSや動画編集に使えます。
+    </p>
+    <div class="hero-actions">
+      <button id="heroDemoEn" class="hero-btn primary">▶ 英語デモをすぐ試す</button>
+      <button id="heroDemoJa" class="hero-btn">▶ 日本語「縦書き」デモを試す</button>
+    </div>
+  </section>
+
+  <main id="studio" class="studio-container">
+    <div class="studio">
+      <aside class="sidebar">
+        <div class="sec-label">1. キーワード・言語・組方向</div>
+        <div class="group">
+          <label for="wordInput">中央に固定する単語</label>
+          <input id="wordInput" type="text" value="Time" placeholder="例: Time, 孤独, Temps, Zeit, 光" />
+        </div>
+
+        <div class="row-3">
+          <div class="group">
+            <label for="langSelect">対象言語</label>
+            <select id="langSelect">
+              <option value="en" selected>English</option>
+              <option value="ja">日本語</option>
+              <option value="fr">Français</option>
+              <option value="de">Deutsch</option>
+              <option value="es">Español</option>
+              <option value="it">Italiano</option>
+              <option value="pt">Português</option>
+              <option value="ru">Русский</option>
+              <option value="zh">中文</option>
+              <option value="ko">한국어</option>
+              <option value="ar">العربية</option>
+              <option value="hi">हिन्दी</option>
+            </select>
+          </div>
+          <div class="group">
+            <label for="dirSelect">組方向</label>
+            <select id="dirSelect">
+              <option value="horizontal" selected>横書き</option>
+              <option value="vertical">縦書き (日/中)</option>
+            </select>
+          </div>
+          <div class="group">
+            <label for="countInput">カット数</label>
+            <input id="countInput" type="number" min="4" max="100" value="24" />
+          </div>
+        </div>
+
+        <div class="sec-label">2. 無料文献アーカイブソース</div>
+        <div class="row">
+          <label class="chk"><input id="srcAozora" type="checkbox" checked /> 青空文庫 (日本語)</label>
+          <label class="chk"><input id="srcWikisource" type="checkbox" checked /> Wikisource</label>
+          <label class="chk"><input id="srcGutenberg" type="checkbox" checked /> Project Gutenberg</label>
+          <label class="chk"><input id="srcArchive" type="checkbox" checked /> Internet Archive</label>
+          <label class="chk"><input id="srcWiki" type="checkbox" checked /> Wikipedia</label>
+        </div>
+
+        <hr class="div" />
+
+        <div class="sec-label">3. 紙面スタイル・アニメーション</div>
+        <div class="group">
+          <label for="cpsRange">めくり速度 <span id="cpsVal">8 カット/秒</span></label>
+          <input id="cpsRange" type="range" min="1" max="24" step="1" value="8" />
+        </div>
+
+        <div class="row">
+          <div class="group">
+            <label for="themeSelect">紙面デザイン</label>
+            <select id="themeSelect">
+              <option value="random" selected>ランダム切替（推奨）</option>
+              <option value="modernNews">現代の新聞（多段）</option>
+              <option value="vintageNews">19世紀の新聞（多段）</option>
+              <option value="encyclopedia">古い百科事典（多段）</option>
+              <option value="classicBook">古典文学・文庫本</option>
+              <option value="academic">学術論文</option>
+              <option value="manuscript">古文書・羊皮紙</option>
+              <option value="typewriter">タイプライター原稿</option>
+              <option value="chromaGreen">クロマキー緑（合成用）</option>
+            </select>
+          </div>
+          <div class="group">
+            <label for="markerColor">ハイライト色</label>
+            <input id="markerColor" type="color" value="#ffe047" />
+          </div>
+        </div>
+
+        <div class="row">
+          <label class="chk"><input id="useMarker" type="checkbox" checked /> 単語マーカー表示</label>
+          <label class="chk"><input id="attributionToggle" type="checkbox" checked /> 出典クレジット表示</label>
+          <label class="chk"><input id="crosshairToggle" type="checkbox" /> 中央ガイド線表示</label>
+        </div>
+
+        <hr class="div" />
+
+        <div class="sec-label">4. サウンド設定（個別コントロール）</div>
+        <div class="group">
+          <label for="volumeRange">マスター音量 <span id="volVal">60%</span></label>
+          <input id="volumeRange" type="range" min="0" max="100" step="5" value="60" />
+        </div>
+        <div class="row">
+          <label class="chk"><input id="flipSfxToggle" type="checkbox" checked /> めくり音（カタカタ）</label>
+          <label class="chk"><input id="finalSfxToggle" type="checkbox" /> 最終カット着地音</label>
+        </div>
+        <div class="group">
+          <label for="finalSoundSelect">最終着地音の音色</label>
+          <select id="finalSoundSelect" disabled>
+            <option value="bell" selected>タイプライターベル（チンッ）</option>
+            <option value="paperStop">紙を置く音（サッ）</option>
+            <option value="deepThud">重低音（ぼんっ）</option>
+          </select>
+        </div>
+
+        <hr class="div" />
+
+        <div class="sec-label">5. 画面サイズ・書き出し画質</div>
+        <div class="row-3">
+          <div class="group">
+            <label for="resSelect">解像度</label>
+            <select id="resSelect">
+              <option value="1280x720" selected>横 1280×720</option>
+              <option value="1920x1080">横 1920×1080</option>
+              <option value="720x1280">縦 720×1280</option>
+              <option value="1080x1920">縦 1080×1920</option>
+            </select>
+          </div>
+          <div class="group">
+            <label for="formatSelect">保存形式</label>
+            <select id="formatSelect">
+              <option value="mp4" selected>MP4 (優先)</option>
+              <option value="webm">WebM</option>
+            </select>
+          </div>
+          <div class="group">
+            <label for="qualitySelect">画質</label>
+            <select id="qualitySelect">
+              <option value="4000000">標準 (4M)</option>
+              <option value="10000000" selected>高画質 (10M)</option>
+              <option value="20000000">最高 (20M)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-stack">
+          <button id="fetchBtn" class="act primary">文献データを収集</button>
+          <div class="btn-grid">
+            <button id="playBtn" class="act" disabled>プレビュー再生</button>
+            <button id="stopBtn" class="act danger" disabled>停止</button>
+          </div>
+          <button id="exportBtn" class="act export" disabled>動画を書き出して保存</button>
+        </div>
+
+        <div id="logBox" class="log-box">待機中 — 「文献データを収集」または上のデモボタンを押してください。</div>
+      </aside>
+
+      <div class="stage">
+        <div class="canvas-wrap">
+          <canvas id="stageCanvas" width="1280" height="720"></canvas>
+        </div>
+
+        <div class="status-bar">
+          <span id="statusText">準備完了</span>
+          <div class="progress-track"><div id="progressFill" class="progress-fill"></div></div>
+        </div>
+
+        <div id="shareBanner" class="share-banner">
+          <span>動画の保存が完了しました！気に入ったらSNSでシェアしていただけると開発の励みになります。</span>
+          <a id="shareXLink" class="share-x-btn" href="#" target="_blank" rel="noopener">X (Twitter) でシェア</a>
+        </div>
+
+        <section class="sources-panel">
+          <div class="sources-header">
+            <h2>収集された文献・出典リスト（<span id="sourceCount">0</span> 件）</h2>
+            <button id="jsonBtn" style="padding: 4px 10px; font-size: 0.74rem; background:#252932; color:#eceff4; border:1px solid #282c35; border-radius:5px; cursor:pointer;" disabled>出典リストJSON保存</button>
+          </div>
+          <div id="sourceList" class="source-list"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <section id="features" class="info-section">
+    <div class="info-card">
+      <h3>1. 1ピクセルも狂わない視覚的中央固定</h3>
+      <p>フォントや文字サイズ、横書き・縦書きが切り替わっても、Canvas の字形境界（Bounding Box）を実測して指定単語の視覚的中心を常に画面の正中央に固定します。</p>
+    </div>
+    <div class="info-card">
+      <h3>2. 5大パブリックドメイン・アーカイブ横断</h3>
+      <p>青空文庫・Project Gutenberg・Wikisource・Internet Archive・Wikipedia から実在する文章を並列収集し、タイトル・著者名・ライセンス情報を自動で記録します。</p>
+    </div>
+    <div class="info-card">
+      <h3>3. 透かしなし・SNS縦動画＆合成対応</h3>
+      <p>YouTube 用の 16:9 から TikTok / Reels / Shorts 用の 9:16 縦画面、さらに動画編集ソフトで合成しやすいクロマキー緑背景までブラウザ完結で出力できます。</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>
+      <strong>TextCutVideo</strong> — 取得される文章の著作権およびライセンスは各出典元（青空文庫 / Project Gutenberg / Wikisource / Internet Archive / Wikipedia）に帰属します。動画公開時は各文献の利用条件をご確認ください。
+    </p>
+    <p>
+      <a href="https://www.buymeacoffee.com/" target="_blank" rel="noopener">☕ Buy Me a Coffee で開発を支援する</a>
+    </p>
+  </footer>
+
+  <script>
+    /* ==========================================================================
+     * UTILITIES & DUAL-MODE PROXY (Self-hosted Edge Function + Public Fallback)
+     * ========================================================================== */
+    const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+    const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const normWs = s => s.replace(/\s+/g, " ").trim();
+    const shuffle = arr => {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = (Math.random() * (i + 1)) | 0;
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    };
+    const mulberry32 = a => () => {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+
+    async function fetchWithTimeout(url, ms = 7000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // 1. 直接取得 → 2. 自社 /api/proxy (Cloudflare/Vercel) → 3. 公開CORSプロキシ の順で自動取得
+    async function fetchSmartBuffer(targetUrl) {
+      const candidates = [
+        targetUrl,
+        `/api/proxy?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`
+      ];
+      for (const u of candidates) {
+        try {
+          const res = await fetchWithTimeout(u, 4500);
+          return await res.arrayBuffer();
+        } catch {}
+      }
+      throw new Error("All fetch routes failed");
+    }
+
+    async function fetchSmartText(targetUrl, encoding = "utf-8") {
+      const buf = await fetchSmartBuffer(targetUrl);
+      try {
+        return new TextDecoder(encoding).decode(buf);
+      } catch {
+        return new TextDecoder("utf-8").decode(buf);
+      }
+    }
+
+    /* ==========================================================================
+     * 1. ENGINE
+     * ========================================================================== */
+    const Engine = (() => {
+      function buildMatcher(word) {
+        const w = word.trim();
+        if (CJK_RE.test(w)) return new RegExp(escRe(w), "giu");
+        return new RegExp(`(?<![\\p{L}\\p{N}])${escRe(w)}(?![\\p{L}\\p{N}])`, "giu");
+      }
+
+      function extractPassages(rawText, re, meta, maxPerDoc = 3) {
+        if (!rawText) return [];
+        const text = normWs(rawText);
+        const hits = [];
+        let m;
+        re.lastIndex = 0;
+        while ((m = re.exec(text)) && hits.length < 3000) {
+          hits.push([m.index, m[0]]);
+          if (!m[0].length) re.lastIndex++;
+        }
+        if (hits.length === 0) return [];
+
+        const picked = [];
+        for (const h of shuffle(hits)) {
+          if (picked.length >= maxPerDoc) break;
+          if (picked.some(p => Math.abs(p[0] - h[0]) < 1200)) continue;
+          picked.push(h);
+        }
+
+        const isCJK = ["ja", "zh", "ko"].includes(meta.language);
+        const radius = isCJK ? 380 : 520;
+        return picked.map(([idx, hitStr]) => {
+          let a = Math.max(0, idx - radius);
+          let b = Math.min(text.length, idx + hitStr.length + radius);
+          if (!isCJK) {
+            if (a > 0) { const sp = text.indexOf(" ", a); if (sp >= 0 && sp < idx) a = sp + 1; }
+            if (b < text.length) { const sp = text.lastIndexOf(" ", b); if (sp > idx + hitStr.length) b = sp; }
+          }
+          return {
+            id: `${meta.source}:${meta.title}:${idx}`,
+            text: text.slice(a, b),
+            matchIndex: idx - a,
+            matchLength: hitStr.length,
+            matchedWord: hitStr,
+            title: meta.title || "Untitled",
+            author: meta.author || "",
+            year: meta.year || null,
+            source: meta.source,
+            sourceUrl: meta.sourceUrl || "",
+            license: meta.license || "Unknown",
+            language: meta.language
+          };
+        });
+      }
+
+      function deduplicate(items) {
+        const seen = new Set();
+        return items.filter(p => {
+          const sig = p.text
+            .slice(Math.max(0, p.matchIndex - 45), p.matchIndex + p.matchLength + 45)
+            .toLowerCase()
+            .replace(/\s+/g, "");
+          if (!sig || seen.has(sig)) return false;
+          seen.add(sig);
+          return true;
+        });
+      }
+
+      function getFallback(word, lang, needed) {
+        const samples = {
+          en: [
+            `In the quiet pages of history, the concept of ${word} returns across centuries, binding distant observers to a single unbroken thread of inquiry.`,
+            `Archivists noted that every ledger, from maritime logs to municipal gazettes, returned eventually to the question of ${word} and what endures.`,
+            `Across the bound volumes of the reading room, scholars traced the word ${word} through marginalia, footnotes, and weathered ink on rag paper.`
+          ],
+          ja: [
+            `古い書庫に収められた記録を紐解くと、時代や筆者が移り変わっても「${word}」という言葉だけは何度も同じ重みをもって紙面に現れる。`,
+            `活版印刷の匂いが残る新聞の縮刷版をめくるたび、記事の行間に記された「${word}」の一語が、当時の空気をそのまま現代へと運んでくる。`,
+            `百科事典の項目から古典文学の一節に至るまで、「${word}」をめぐる記述は途切れることなく積み重ねられ、ひとつの大きな文脈を形作っている。`
+          ],
+          fr: [
+            `Dans les archives anciennes, le mot ${word} traverse les siècles et relie les chroniques oubliées aux grands récits de la littérature.`,
+            `Chaque page jaunie rappelle que ${word} demeure au centre de la mémoire imprimée, inchangé malgré le passage des générations.`
+          ],
+          de: [
+            `In den vergilbten Seiten alter Bibliotheken kehrt das Wort ${word} über Jahrhunderte hinweg immer wieder in den Mittelpunkt der Betrachtung zurück.`,
+            `Ob in historischen Zeitungen oder klassischen Werken, der Begriff ${word} verbindet verstreute Zeugnisse zu einer einzigen Spur.`
+          ],
+          es: [
+            `En las páginas de los archivos históricos, la palabra ${word} reaparece a través de los siglos como un eje inmóvil entre textos cambiantes.`,
+            `Desde antiguas gacetas hasta obras literarias clásicas, el término ${word} conserva su lugar en el centro de la memoria impresa.`
+          ],
+          it: [
+            `Nelle pagine ingiallite degli archivi storici, la parola ${word} ritorna attraverso i secoli come un punto fermo nella memoria scritta.`,
+            `Dai giornali dell'Ottocento ai classici della letteratura, il termine ${word} rimane al centro di ogni narrazione.`
+          ],
+          pt: [
+            `Nas páginas amareladas dos arquivos históricos, a palavra ${word} atravessa os séculos e permanece imóvel no centro da memória escrita.`,
+            `Dos jornais antigos aos romances clássicos, o termo ${word} reaparece repetidamente entre linhas de tinta desgastada.`
+          ],
+          ru: [
+            `На пожелтевших страницах старых архивов слово ${word} снова и снова возникает в самом центре повествования сквозь столетия.`,
+            `От старинных газет до классических романов понятие ${word} связывает разрозненные свидетельства в единую нить.`
+          ],
+          zh: [
+            `翻阅泛黄的典籍与旧报，无论时代与文体如何更迭，“${word}”一词始终反复出现在书页的中央。`,
+            `从古典文献到百科全书，关于“${word}”的记载跨越百年，在字里行间留下清晰的印记。`
+          ],
+          ko: [
+            `오래된 서고의 기록을 펼쳐 보면 시대와 저자가 바뀌어도 '${word}'라는 단어만은 언제나 같은 무게로 지면 한가운데에 나타난다.`,
+            `활판 인쇄의 흔적이 남은 옛 신문과 고전 문학 속에서 '${word}'라는 낱말은 시대를 건너 하나의 맥락을 이어 준다.`
+          ],
+          ar: [
+            `في صفحات الأرشيف القديمة، تعود كلمة ${word} عبر القرون لتبقى ثابتة في قلب الذاكرة المكتوبة رغم تغير النصوص والخطوط.`
+          ],
+          hi: [
+            `पुराने अभिलेखागारों के पन्नों में ${word} शब्द सदियों से बार-बार लौटता है और हर बदलते संदर्भ के बीच स्थिर बना रहता है।`
+          ]
+        };
+        const base = samples[lang] || samples.en;
+        const out = [];
+        for (let i = 0; i < needed; i++) {
+          const full = `${base[i % base.length]} ${base[(i + 1) % base.length]} ${base[(i + 2) % base.length]}`;
+          const idx = full.toLowerCase().indexOf(word.toLowerCase());
+          out.push({
+            id: `fallback:${i}`,
+            text: full,
+            matchIndex: Math.max(0, idx),
+            matchLength: word.length,
+            matchedWord: full.slice(Math.max(0, idx), Math.max(0, idx) + word.length),
+            title: `アーカイブ参照テキスト #${i + 1}`,
+            author: "TextCutVideo Corpus",
+            year: null,
+            source: "Built-in Corpus",
+            sourceUrl: "",
+            license: "CC0 / Built-in",
+            language: lang
+          });
+        }
+        return out;
+      }
+
+      return { buildMatcher, extractPassages, deduplicate, getFallback };
+    })();
+
+    /* ==========================================================================
+     * 2. SEARCH: 5 Free Archive Sources
+     * ========================================================================== */
+    const Search = (() => {
+      const AOZORA_CATALOG = [
+        { title: "こころ", author: "夏目漱石", url: "https://www.aozora.gr.jp/cards/000148/files/773_14560.html", card: "https://www.aozora.gr.jp/cards/000148/card773.html" },
+        { title: "吾輩は猫である", author: "夏目漱石", url: "https://www.aozora.gr.jp/cards/000148/files/789_14547.html", card: "https://www.aozora.gr.jp/cards/000148/card789.html" },
+        { title: "坊っちゃん", author: "夏目漱石", url: "https://www.aozora.gr.jp/cards/000148/files/752_14964.html", card: "https://www.aozora.gr.jp/cards/000148/card752.html" },
+        { title: "羅生門", author: "芥川龍之介", url: "https://www.aozora.gr.jp/cards/000879/files/127_15260.html", card: "https://www.aozora.gr.jp/cards/000879/card127.html" },
+        { title: "銀河鉄道の夜", author: "宮沢賢治", url: "https://www.aozora.gr.jp/cards/000081/files/456_15050.html", card: "https://www.aozora.gr.jp/cards/000081/card456.html" },
+        { title: "人間失格", author: "太宰治", url: "https://www.aozora.gr.jp/cards/000035/files/301_14912.html", card: "https://www.aozora.gr.jp/cards/000035/card301.html" },
+        { title: "走れメロス", author: "太宰治", url: "https://www.aozora.gr.jp/cards/000035/files/1567_14913.html", card: "https://www.aozora.gr.jp/cards/000035/card1567.html" },
+        { title: "学問のすすめ", author: "福沢諭吉", url: "https://www.aozora.gr.jp/cards/000296/files/47061_29420.html", card: "https://www.aozora.gr.jp/cards/000296/card47061.html" },
+        { title: "舞姫", author: "森鷗外", url: "https://www.aozora.gr.jp/cards/000129/files/2078_15963.html", card: "https://www.aozora.gr.jp/cards/000129/card2078.html" },
+        { title: "檸檬", author: "梶井基次郎", url: "https://www.aozora.gr.jp/cards/000074/files/424_19826.html", card: "https://www.aozora.gr.jp/cards/000074/card424.html" },
+        { title: "山月記", author: "中島敦", url: "https://www.aozora.gr.jp/cards/000119/files/624_14544.html", card: "https://www.aozora.gr.jp/cards/000119/card624.html" },
+        { title: "堕落論", author: "坂口安吾", url: "https://www.aozora.gr.jp/cards/001095/files/42620_21407.html", card: "https://www.aozora.gr.jp/cards/001095/card42620.html" }
+      ];
+
+      function parseAozoraHtml(html) {
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        doc.querySelectorAll("rt, rp, .bibliographical_information, .notation_notes").forEach(el => el.remove());
+        const main = doc.querySelector(".main_text") || doc.body;
+        return main ? main.textContent : "";
+      }
+
+      async function fetchAozora(word, lang, re, log) {
+        if (lang !== "ja") return [];
+        const targets = shuffle([...AOZORA_CATALOG]).slice(0, 7);
+        const res = await Promise.all(targets.map(async book => {
+          try {
+            const html = await fetchSmartText(book.url, "shift_jis");
+            const cleanText = parseAozoraHtml(html);
+            return Engine.extractPassages(cleanText, re, {
+              title: book.title,
+              author: book.author,
+              year: null,
+              source: "青空文庫",
+              sourceUrl: book.card,
+              license: "パブリックドメイン (青空文庫)",
+              language: "ja"
+            }, 3);
+          } catch { return []; }
+        }));
+        const all = res.flat();
+        log(`青空文庫: ${all.length} 件取得 (${targets.length}作品検索)`);
+        return all;
+      }
+
+      async function fetchWikisource(word, lang, re, log) {
+        const base = `https://${lang}.wikisource.org/w/api.php`;
+        try {
+          const q = new URLSearchParams({
+            action: "query", list: "search", srsearch: `"${word}"`,
+            srlimit: "25", srnamespace: "0", format: "json", origin: "*"
+          });
+          const sData = await (await fetchWithTimeout(`${base}?${q}`)).json();
+          const titles = shuffle((sData?.query?.search || []).map(x => x.title)).slice(0, 12);
+          if (!titles.length) return [];
+
+          const res = await Promise.all(titles.map(async t => {
+            try {
+              const p = new URLSearchParams({
+                action: "query", prop: "extracts|info", explaintext: "1",
+                inprop: "url", titles: t, redirects: "1", format: "json", origin: "*"
+              });
+              const j = await (await fetchWithTimeout(`${base}?${p}`)).json();
+              const pg = Object.values(j?.query?.pages || {})[0];
+              if (!pg?.extract) return [];
+              const clean = pg.extract.replace(/^=+.*?=+$/gm, "");
+              return Engine.extractPassages(clean, re, {
+                title: pg.title,
+                author: "Wikisource Archive",
+                year: null,
+                source: "Wikisource",
+                sourceUrl: pg.fullurl,
+                license: "Public Domain / CC BY-SA",
+                language: lang
+              }, 3);
+            } catch { return []; }
+          }));
+          const all = res.flat();
+          log(`Wikisource (${lang}): ${all.length} 件取得`);
+          return all;
+        } catch (e) {
+          log(`Wikisource (${lang}): 失敗 (${e.message})`);
+          return [];
+        }
+      }
+
+      async function fetchGutenberg(word, lang, re, log) {
+        try {
+          const urls = [
+            `https://gutendex.com/books/?languages=${lang}&search=${encodeURIComponent(word)}`,
+            `https://gutendex.com/books/?languages=${lang}&page=${1 + ((Math.random() * 5) | 0)}`
+          ];
+          let books = [];
+          for (const u of urls) {
+            try {
+              const d = await (await fetchWithTimeout(u, 5500)).json();
+              if (d?.results) books.push(...d.results);
+            } catch {}
+          }
+          const seen = new Set();
+          books = shuffle(books).filter(b => {
+            if (seen.has(b.id) || b.copyright !== false) return false;
+            seen.add(b.id);
+            return b.formats?.["text/plain; charset=utf-8"] || b.formats?.["text/plain; charset=us-ascii"] || b.formats?.["text/plain"];
+          }).slice(0, 5);
+
+          const res = await Promise.all(books.map(async b => {
+            const txtUrl = b.formats["text/plain; charset=utf-8"] || b.formats["text/plain; charset=us-ascii"] || b.formats["text/plain"];
+            try {
+              let txt = await fetchSmartText(txtUrl, "utf-8");
+              const sIdx = txt.search(/\*\*\* ?START OF[^\n]*\n/);
+              if (sIdx >= 0) txt = txt.slice(txt.indexOf("\n", sIdx) + 1);
+              const eIdx = txt.search(/\*\*\* ?END OF/);
+              if (eIdx >= 0) txt = txt.slice(0, eIdx);
+              txt = txt.slice(0, 200000);
+              const au = b.authors?.[0];
+              const author = au ? au.name.split(", ").reverse().join(" ") : "Unknown";
+              return Engine.extractPassages(txt, re, {
+                title: b.title,
+                author,
+                year: au?.death_year ? `~${au.death_year}` : null,
+                source: "Project Gutenberg",
+                sourceUrl: `https://www.gutenberg.org/ebooks/${b.id}`,
+                license: "Public Domain (US)",
+                language: lang
+              }, 3);
+            } catch { return []; }
+          }));
+          const all = res.flat();
+          log(`Project Gutenberg (${lang}): ${all.length} 件取得 (${books.length}冊試行)`);
+          return all;
+        } catch (e) {
+          log(`Project Gutenberg: 失敗 (${e.message})`);
+          return [];
+        }
+      }
+
+      const IA_LANG_MAP = {
+        en: "eng", ja: "jpn", fr: "fre", de: "ger",
+        es: "spa", it: "ita", pt: "por", ru: "rus",
+        zh: "chi", ko: "kor", ar: "ara", hi: "hin"
+      };
+
+      async function fetchInternetArchive(word, lang, re, log) {
+        try {
+          const langFilter = IA_LANG_MAP[lang] || "eng";
+          const q = `(${word}) AND mediatype:(texts) AND language:(${langFilter}) AND (licenseurl:*publicdomain* OR rights:*public*)`;
+          const searchUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(q)}&fl[]=identifier,title,creator,year&rows=10&page=1&output=json`;
+          const data = await (await fetchWithTimeout(searchUrl, 5500)).json();
+          const docs = shuffle(data?.response?.docs || []).slice(0, 4);
+          if (!docs.length) {
+            log(`Internet Archive (${lang}): 該当文献なし`);
+            return [];
+          }
+
+          const res = await Promise.all(docs.map(async d => {
+            const id = d.identifier;
+            const txtUrl = `https://archive.org/download/${id}/${id}_djvu.txt`;
+            try {
+              const txt = (await fetchSmartText(txtUrl, "utf-8")).slice(0, 160000);
+              return Engine.extractPassages(txt, re, {
+                title: Array.isArray(d.title) ? d.title[0] : (d.title || id),
+                author: Array.isArray(d.creator) ? d.creator[0] : (d.creator || "Archive Author"),
+                year: d.year || null,
+                source: "Internet Archive",
+                sourceUrl: `https://archive.org/details/${id}`,
+                license: "Public Domain (Internet Archive)",
+                language: lang
+              }, 3);
+            } catch { return []; }
+          }));
+          const all = res.flat();
+          log(`Internet Archive (${lang}): ${all.length} 件取得 (${docs.length}冊試行)`);
+          return all;
+        } catch (e) {
+          log(`Internet Archive: 失敗 (${e.message})`);
+          return [];
+        }
+      }
+
+      async function fetchWikipedia(word, lang, re, log) {
+        const base = `https://${lang}.wikipedia.org/w/api.php`;
+        try {
+          const q = new URLSearchParams({
+            action: "query", list: "search", srsearch: `"${word}"`,
+            srlimit: "25", srnamespace: "0", format: "json", origin: "*"
+          });
+          const sData = await (await fetchWithTimeout(`${base}?${q}`)).json();
+          const titles = shuffle((sData?.query?.search || []).map(x => x.title)).slice(0, 10);
+          if (!titles.length) return [];
+
+          const res = await Promise.all(titles.map(async t => {
+            try {
+              const p = new URLSearchParams({
+                action: "query", prop: "extracts|info", explaintext: "1",
+                inprop: "url", titles: t, redirects: "1", format: "json", origin: "*"
+              });
+              const j = await (await fetchWithTimeout(`${base}?${p}`)).json();
+              const pg = Object.values(j?.query?.pages || {})[0];
+              if (!pg?.extract) return [];
+              const clean = pg.extract.replace(/^=+.*?=+$/gm, "");
+              return Engine.extractPassages(clean, re, {
+                title: pg.title,
+                author: "Wikipedia Contributors",
+                year: null,
+                source: "Wikipedia",
+                sourceUrl: pg.fullurl,
+                license: "CC BY-SA 4.0",
+                language: lang
+              }, 2);
+            } catch { return []; }
+          }));
+          const all = res.flat();
+          log(`Wikipedia (${lang}): ${all.length} 件取得`);
+          return all;
+        } catch (e) {
+          log(`Wikipedia (${lang}): 失敗 (${e.message})`);
+          return [];
+        }
+      }
+
+      return { fetchAozora, fetchWikisource, fetchGutenberg, fetchInternetArchive, fetchWikipedia };
+    })();
+
+    /* ==========================================================================
+     * 3. RENDERER: Horizontal & Vertical Layout + Exact Centering
+     * ========================================================================== */
+    const Renderer = (() => {
+      const CJK_FONT = '"Yu Mincho", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif SC", serif';
+      const THEMES = {
+        modernNews:   { bg: "#ecebe7", ink: "#191919", f: '"Times New Roman", Times, serif', size: 20, lh: 1.32, col: 280, gap: 26, paper: true },
+        vintageNews:  { bg: "#d9caa6", ink: "#292118", f: "Georgia, serif", size: 18, lh: 1.28, col: 245, gap: 22, paper: true },
+        encyclopedia: { bg: "#e4d9be", ink: "#282219", f: '"Palatino Linotype", Palatino, serif', size: 21, lh: 1.38, col: 340, gap: 30, paper: true },
+        classicBook:  { bg: "#f3ead4", ink: "#221c15", f: "Garamond, Georgia, serif", size: 28, lh: 1.52, col: 580, gap: 44, paper: true },
+        academic:     { bg: "#f7f7f4", ink: "#121212", f: '"Times New Roman", serif', size: 22, lh: 1.35, col: 540, gap: 36, paper: true },
+        manuscript:   { bg: "#cbb689", ink: "#392914", f: 'italic "Palatino Linotype", serif', size: 30, lh: 1.62, col: 700, gap: 50, paper: true },
+        typewriter:   { bg: "#f0ece0", ink: "#242529", f: '"Courier New", Courier, monospace', size: 22, lh: 1.48, col: 620, gap: 40, paper: true },
+        chromaGreen:  { bg: "#00ff00", ink: "#111111", f: '"Hiragino Mincho ProN", Georgia, serif', size: 26, lh: 1.45, col: 520, gap: 36, paper: false }
+      };
+      const randomPoolKeys = ["modernNews", "vintageNews", "encyclopedia", "classicBook", "academic", "manuscript", "typewriter"];
+
+      let noisePat = null;
+      let linePoolCache = new Map();
+      let lastPoolRef = null;
+
+      function getNoise(ctx) {
+        if (noisePat) return noisePat;
+        const nc = document.createElement("canvas");
+        nc.width = nc.height = 200;
+        const nx = nc.getContext("2d");
+        const img = nx.createImageData(200, 200);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const v = Math.random() * 255;
+          img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+          img.data[i + 3] = Math.random() * 24;
+        }
+        nx.putImageData(img, 0, 0);
+        noisePat = ctx.createPattern(nc, "repeat");
+        return noisePat;
+      }
+
+      function wrapFast(ctx, text, m, L, maxW, avgCharW) {
+        if (!text) return [{ s: 0, e: 0 }];
+        const isCJK = CJK_RE.test(text.slice(0, 120));
+        const safeMaxW = Math.max(maxW, avgCharW * 2);
+        const estChars = Math.max(4, Math.floor(safeMaxW / Math.max(4, avgCharW)));
+
+        const lines = [];
+        let pos = 0;
+        const len = text.length;
+
+        while (pos < len) {
+          let end = Math.min(len, pos + estChars);
+          if (!isCJK && end < len) {
+            const sp = text.lastIndexOf(" ", end);
+            if (sp > pos) end = sp + 1;
+            else {
+              const nextSp = text.indexOf(" ", end);
+              end = nextSp > pos ? nextSp + 1 : len;
+            }
+          }
+
+          if (L > 0 && pos < m + L && end > m && end < m + L) {
+            if (m > pos) end = m;
+            else end = Math.min(len, m + L);
+          }
+
+          while (end > pos + 1 && ctx.measureText(text.slice(pos, end).trimEnd()).width > safeMaxW) {
+            if (L > 0 && pos === m && end <= m + L) break;
+            if (!isCJK) {
+              const prevSp = text.lastIndexOf(" ", end - 2);
+              if (prevSp > pos) { end = prevSp + 1; continue; }
+            }
+            end--;
+          }
+
+          if (end <= pos) end = pos + 1;
+          lines.push({ s: pos, e: end });
+          pos = end;
+        }
+        return lines.length ? lines : [{ s: 0, e: 0 }];
+      }
+
+      function getCachedBgLines(ctx, pool, font, maxW, avgCharW) {
+        if (lastPoolRef !== pool) {
+          linePoolCache.clear();
+          lastPoolRef = pool;
+        }
+        const cacheKey = `${font}|${Math.round(maxW)}`;
+        if (linePoolCache.has(cacheKey)) return linePoolCache.get(cacheKey);
+
+        const lines = [];
+        const sampleCount = Math.min(pool.length, 6);
+        for (let i = 0; i < sampleCount; i++) {
+          const t = pool[i].text.slice(0, 450);
+          wrapFast(ctx, t, -1, 0, maxW, avgCharW).forEach(l => lines.push(t.slice(l.s, l.e).trimEnd()));
+          lines.push("");
+        }
+        linePoolCache.set(cacheKey, lines);
+        return lines;
+      }
+
+      function fillLinesFast(bgLines, n, r) {
+        const out = new Array(n);
+        const len = bgLines.length || 1;
+        const start = (r() * len) | 0;
+        for (let i = 0; i < n; i++) {
+          out[i] = bgLines[(start + i) % len] || "";
+        }
+        return out;
+      }
+
+      function isPunctVertical(ch) {
+        return "ー〜…―（）「」『』【】〈〉《》〔〕".includes(ch);
+      }
+
+      function buildVerticalFrame(ctx, index, p, pool, th, scale, r) {
+        const W = ctx.canvas.width;
+        const H = ctx.canvas.height;
+        const sz = Math.round(th.size * 1.18 * scale);
+        const stepY = sz * 1.14;
+        const colStepX = sz * 1.85;
+        const font = `${sz}px ${CJK_FONT}`;
+
+        ctx.font = font;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "alphabetic";
+
+        const chars = Array.from(p.text);
+        const prefixSlice = p.text.slice(0, p.matchIndex);
+        const targetChars = Array.from(p.matchedWord);
+        const mStart = Array.from(prefixSlice).length;
+        const mLen = targetChars.length;
+        const mCenterOffset = (mLen - 1) / 2;
+
+        const centerColX = W / 2;
+        const mSample = ctx.measureText(targetChars[0] || "漢");
+        const asc = mSample.actualBoundingBoxAscent ?? sz * 0.78;
+        const dsc = mSample.actualBoundingBoxDescent ?? sz * 0.22;
+        const baselineAdjust = (asc - dsc) / 2;
+
+        const ops = [];
+        const inkAlpha = () => 0.82 + 0.18 * r();
+
+        for (let idx = 0; idx < chars.length; idx++) {
+          const ch = chars[idx];
+          if (!ch || ch === " ") continue;
+          const dy = (idx - (mStart + mCenterOffset)) * stepY;
+          const y = (H / 2) + dy + baselineAdjust;
+          if (y < -sz || y > H + sz) continue;
+          const isTarget = idx >= mStart && idx < mStart + mLen;
+          ops.push({ t: ch, x: centerColX, y, a: isTarget ? 1.0 : inkAlpha(), align: "center", rot: isPunctVertical(ch) });
+        }
+
+        const bgText = pool.map(item => item.text.replace(/\s+/g, "")).join(" ");
+        const bgChars = Array.from(bgText.slice(0, 3000));
+        const bgLen = bgChars.length || 1;
+        const colsEachSide = Math.ceil((W / 2) / colStepX) + 1;
+        const rowsHalf = Math.ceil((H / 2) / stepY) + 1;
+        let cursor = (r() * bgLen) | 0;
+
+        for (let c = -colsEachSide; c <= colsEachSide; c++) {
+          if (c === 0) continue;
+          const colX = centerColX + c * colStepX;
+          if (colX < -sz || colX > W + sz) continue;
+          for (let row = -rowsHalf; row <= rowsHalf; row++) {
+            const ch = bgChars[cursor % bgLen];
+            cursor++;
+            if (!ch || ch === " ") continue;
+            const y = (H / 2) + row * stepY + baselineAdjust;
+            if (y < -sz || y > H + sz) continue;
+            ops.push({ t: ch, x: colX, y, a: inkAlpha(), align: "center", rot: isPunctVertical(ch) });
+          }
+        }
+
+        const totalH = mLen * stepY;
+        const padX = sz * 0.22;
+        const padY = sz * 0.16;
+        const yearStr = p.year ? ` (${p.year})` : "";
+        return {
+          ops, font, th, scale,
+          mk: [centerColX - sz / 2 - padX, (H / 2) - totalH / 2 - padY, sz + padX * 2, totalH + padY * 2],
+          credit: `${p.title}${p.author ? " — " + p.author : ""}${yearStr}  |  ${p.source}  |  ${p.license}`
+        };
+      }
+
+      function buildHorizontalFrame(ctx, index, p, pool, th, scale, r) {
+        const W = ctx.canvas.width;
+        const H = ctx.canvas.height;
+        const sz = th.size * scale;
+        const lh = sz * th.lh;
+        const colW = th.col * scale;
+        const gap = th.gap * scale;
+
+        const isItalic = th.f.startsWith("italic ");
+        const fam = isItalic ? th.f.slice(7) : th.f;
+        const font = `${isItalic ? "italic " : ""}${sz}px ${fam}, ${CJK_FONT}`;
+
+        ctx.font = font;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+
+        const isCJK = CJK_RE.test(p.text.slice(0, 120));
+        const avgCharW = isCJK ? sz : sz * 0.52;
+
+        const cL = wrapFast(ctx, p.text, p.matchIndex, p.matchLength, colW, avgCharW);
+        let hl = cL.findIndex(l => p.matchIndex >= l.s && p.matchIndex < l.e);
+        if (hl < 0) hl = 0;
+
+        const preText = p.text.slice(cL[hl].s, p.matchIndex);
+        const preW = ctx.measureText(preText).width;
+        const wm = ctx.measureText(p.matchedWord);
+
+        const abl = wm.actualBoundingBoxLeft ?? 0;
+        const abr = wm.actualBoundingBoxRight ?? wm.width;
+        const asc = wm.actualBoundingBoxAscent ?? sz * 0.78;
+        const dsc = wm.actualBoundingBoxDescent ?? sz * 0.22;
+
+        const xw = (W / 2) - (abr - abl) / 2;
+        const yh = (H / 2) + (asc - dsc) / 2;
+
+        const x0 = xw - preW;
+        const need = Math.ceil((H / 2) / lh) + 2;
+        const ops = [];
+        const inkAlpha = () => 0.80 + 0.20 * r();
+
+        const bgLines = getCachedBgLines(ctx, pool, font, colW, avgCharW);
+
+        const padA = Math.max(0, need - hl);
+        const padB = Math.max(0, need - (cL.length - 1 - hl));
+        const above = padA ? fillLinesFast(bgLines, padA, r) : [];
+        const below = padB ? fillLinesFast(bgLines, padB, r) : [];
+        const jh = above.length + hl;
+
+        const push = (t, x, y, a) => { if (t && y > -lh && y < H + lh) ops.push({ t, x, y, a, align: "left", rot: false }); };
+
+        above.forEach((t, j) => push(t, x0, yh + (j - jh) * lh, inkAlpha()));
+        cL.forEach((l, j) => {
+          const y = yh + (above.length + j - jh) * lh;
+          if (j === hl) {
+            push(p.text.slice(l.s, p.matchIndex), x0, y, inkAlpha());
+            push(p.matchedWord, xw, y, 1.0);
+            push(p.text.slice(p.matchIndex + p.matchLength, l.e).trimEnd(), xw + wm.width, y, inkAlpha());
+          } else {
+            push(p.text.slice(l.s, l.e).trimEnd(), x0, y, inkAlpha());
+          }
+        });
+        below.forEach((t, j) => push(t, x0, yh + (above.length + cL.length + j - jh) * lh, inkAlpha()));
+
+        const K = Math.ceil(W / (colW + gap)) + 1;
+        for (let k = -K; k <= K; k++) {
+          if (k === 0) continue;
+          const x = x0 + k * (colW + gap);
+          if (x > W || x + colW < 0) continue;
+          fillLinesFast(bgLines, 2 * need + 2, r).forEach((t, j) => {
+            push(t, x, yh + (j - need - 1) * lh, inkAlpha());
+          });
+        }
+
+        const padX = sz * 0.14;
+        const padY = sz * 0.10;
+        const yearStr = p.year ? ` (${p.year})` : "";
+        return {
+          ops, font, th, scale,
+          mk: [xw - abl - padX, yh - asc - padY, (abl + abr) + padX * 2, (asc + dsc) + padY * 2],
+          credit: `${p.title}${p.author ? " — " + p.author : ""}${yearStr}  |  ${p.source}  |  ${p.license}`
+        };
+      }
+
+      function buildFrame(ctx, index, p, pool, themeChoice, direction) {
+        const W = ctx.canvas.width;
+        const H = ctx.canvas.height;
+        const key = themeChoice === "random"
+          ? randomPoolKeys[index % randomPoolKeys.length]
+          : themeChoice;
+        const th = THEMES[key] || THEMES.modernNews;
+        const scale = Math.min(W, H) / 720;
+        const r = mulberry32(index * 7919 + 17);
+
+        if (direction === "vertical") {
+          return buildVerticalFrame(ctx, index, p, pool, th, scale, r);
+        }
+        return buildHorizontalFrame(ctx, index, p, pool, th, scale, r);
+      }
+
+      function render(ctx, frame, opts) {
+        const W = ctx.canvas.width;
+        const H = ctx.canvas.height;
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = frame.th.bg;
+        ctx.fillRect(0, 0, W, H);
+
+        if (frame.th.paper) {
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = getNoise(ctx);
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        if (opts.useMarker) {
+          ctx.globalCompositeOperation = frame.th.paper ? "multiply" : "source-over";
+          ctx.globalAlpha = frame.th.paper ? 0.72 : 0.85;
+          ctx.fillStyle = opts.markerColor;
+          ctx.fillRect(...frame.mk);
+          ctx.globalCompositeOperation = "source-over";
+        }
+
+        ctx.font = frame.font;
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = frame.th.ink;
+        for (const o of frame.ops) {
+          ctx.globalAlpha = o.a;
+          ctx.textAlign = o.align;
+          if (o.rot) {
+            ctx.save();
+            ctx.translate(o.x, o.y - 8 * frame.scale);
+            ctx.rotate(Math.PI / 2);
+            ctx.fillText(o.t, 0, 8 * frame.scale);
+            ctx.restore();
+          } else {
+            ctx.fillText(o.t, o.x, o.y);
+          }
+        }
+
+        if (frame.th.paper) {
+          ctx.globalAlpha = 1;
+          const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.36, W / 2, H / 2, Math.max(W, H) * 0.76);
+          grad.addColorStop(0, "rgba(0,0,0,0)");
+          grad.addColorStop(1, "rgba(38, 22, 6, 0.28)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, W, H);
+        }
+
+        if (opts.showAttribution) {
+          const bh = 28 * frame.scale;
+          ctx.fillStyle = "rgba(12, 12, 14, 0.65)";
+          ctx.fillRect(0, H - bh, W, bh);
+          ctx.fillStyle = "#f0f2f5";
+          ctx.textAlign = "left";
+          ctx.font = `${13 * frame.scale}px system-ui, sans-serif`;
+          ctx.fillText(frame.credit, 14 * frame.scale, H - bh * 0.32);
+        }
+
+        if (opts.showCrosshair) {
+          ctx.strokeStyle = "rgba(255, 20, 60, 0.85)";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(W / 2 + 0.5, 0); ctx.lineTo(W / 2 + 0.5, H);
+          ctx.moveTo(0, H / 2 + 0.5); ctx.lineTo(W, H / 2 + 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      return { buildFrame, render };
+    })();
+
+    /* ==========================================================================
+     * 4. AUDIO ENGINE
+     * ========================================================================== */
+    const AudioEngine = (() => {
+      let ac = null, master = null, mediaDest = null, noiseBuf = null;
+      function init() {
+        if (!ac) {
+          ac = new (window.AudioContext || window.webkitAudioContext)();
+          master = ac.createGain();
+          master.connect(ac.destination);
+          mediaDest = ac.createMediaStreamDestination();
+          master.connect(mediaDest);
+          noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.4, ac.sampleRate);
+          const d = noiseBuf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        if (ac.state === "suspended") ac.resume();
+      }
+      function setVolume(vol) {
+        init();
+        master.gain.setTargetAtTime(vol, ac.currentTime, 0.01);
+      }
+      function playNoise(type, freq, q, peak, dur) {
+        init();
+        const t = ac.currentTime;
+        const s = ac.createBufferSource();
+        const f = ac.createBiquadFilter();
+        const g = ac.createGain();
+        s.buffer = noiseBuf;
+        f.type = type; f.frequency.value = freq; f.Q.value = q;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(peak, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        s.connect(f); f.connect(g); g.connect(master);
+        s.start(t, Math.random() * 0.25, dur + 0.02);
+      }
+      function playFlip(cps) {
+        playNoise("bandpass", 1500 + Math.random() * 2200, 0.9, 0.38, Math.min(0.085, 0.65 / cps));
+      }
+      function playFinal(type) {
+        init();
+        const t = ac.currentTime;
+        if (type === "bell") {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(1760, t);
+          g.gain.setValueAtTime(0.22, t);
+          g.gain.exponentialRampToValueAtTime(0.0008, t + 0.65);
+          osc.connect(g); g.connect(master);
+          osc.start(t); osc.stop(t + 0.68);
+        } else if (type === "paperStop") {
+          playNoise("bandpass", 1100, 1.4, 0.35, 0.14);
+        } else if (type === "deepThud") {
+          playNoise("lowpass", 520, 0.7, 0.45, 0.22);
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(160, t);
+          osc.frequency.exponentialRampToValueAtTime(65, t + 0.35);
+          g.gain.setValueAtTime(0.55, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+          osc.connect(g); g.connect(master);
+          osc.start(t); osc.stop(t + 0.45);
+        }
+      }
+      function getStream() { init(); return mediaDest.stream; }
+      return { setVolume, playFlip, playFinal, getStream };
+    })();
+
+    /* ==========================================================================
+     * 5. APP CONTROLLER
+     * ========================================================================== */
+    const cv = document.getElementById("stageCanvas");
+    const ctx = cv.getContext("2d");
+    const $ = id => document.getElementById(id);
+
+    let passages = [];
+    let frameCache = new Map();
+    let activeRun = null;
+
+    function log(msg) {
+      $("logBox").textContent += msg + "\n";
+      $("logBox").scrollTop = $("logBox").scrollHeight;
+    }
+
+    function setStatus(msg, pct = null) {
+      $("statusText").textContent = msg;
+      if (pct !== null) $("progressFill").style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    }
+
+    function applyResolution() {
+      const [w, h] = $("resSelect").value.split("x").map(Number);
+      if (cv.width !== w || cv.height !== h) {
+        cv.width = w;
+        cv.height = h;
+        frameCache.clear();
+      }
+    }
+
+    function getFrame(index) {
+      const themeChoice = $("themeSelect").value;
+      const direction = $("dirSelect").value;
+      const key = `${index}|${themeChoice}|${direction}|${cv.width}x${cv.height}`;
+      if (!frameCache.has(key)) {
+        frameCache.set(key, Renderer.buildFrame(ctx, index, passages[index], passages, themeChoice, direction));
+      }
+      return frameCache.get(key);
+    }
+
+    function getRenderOpts() {
+      return {
+        useMarker: $("useMarker").checked,
+        markerColor: $("markerColor").value,
+        showAttribution: $("attributionToggle").checked,
+        showCrosshair: $("crosshairToggle").checked
+      };
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function renderSourceList() {
+      $("sourceCount").textContent = passages.length;
+      $("jsonBtn").disabled = passages.length === 0;
+      $("sourceList").innerHTML = passages.map((p, i) => `
+        <div class="source-item">
+          <div class="src-title">${i + 1}. ${escapeHtml(p.title)}</div>
+          <div class="src-meta">
+            <span class="badge">${escapeHtml(p.source)}</span>
+            <span class="badge">${escapeHtml(p.license)}</span>
+            <div>${escapeHtml(p.author || "Unknown")}${p.year ? ` (${escapeHtml(String(p.year))})` : ""}</div>
+            ${p.sourceUrl ? `<a href="${escapeHtml(p.sourceUrl)}" target="_blank" rel="noopener">原資料を開く ↗</a>` : ""}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function setBusy(b) {
+      ["fetchBtn", "playBtn", "exportBtn"].forEach(id => $(id).disabled = b || (id !== "fetchBtn" && passages.length === 0));
+      $("stopBtn").disabled = !b;
+    }
+
+    function loadDemo(lang) {
+      if (activeRun) return;
+      $("shareBanner").classList.remove("show");
+      $("langSelect").value = lang;
+      if (lang === "ja") {
+        $("wordInput").value = "孤独";
+        $("dirSelect").value = "vertical";
+        $("themeSelect").value = "classicBook";
+        passages = Engine.getFallback("孤独", "ja", 16);
+      } else {
+        $("wordInput").value = "Time";
+        $("dirSelect").value = "horizontal";
+        $("themeSelect").value = "random";
+        passages = Engine.getFallback("Time", "en", 16);
+      }
+      frameCache.clear();
+      renderSourceList();
+      applyResolution();
+      Renderer.render(ctx, getFrame(0), getRenderOpts());
+      setBusy(false);
+      document.getElementById("studio").scrollIntoView({ behavior: "smooth" });
+      startPlayback(false);
+    }
+
+    async function handleFetch() {
+      const word = $("wordInput").value.trim();
+      const lang = $("langSelect").value;
+      const target = Math.max(4, Math.min(100, Number($("countInput").value) || 24));
+      if (!word) return setStatus("単語を入力してください。", 0);
+
+      $("shareBanner").classList.remove("show");
+      $("logBox").textContent = "";
+      setBusy(true);
+      $("stopBtn").disabled = true;
+      setStatus("5大アーカイブから文献を並列収集中...", 15);
+      log(`検索開始: "${word}" [言語: ${lang}]`);
+
+      const re = Engine.buildMatcher(word);
+      const jobs = [];
+      if ($("srcAozora").checked && lang === "ja") jobs.push(Search.fetchAozora(word, lang, re, log));
+      if ($("srcWikisource").checked) jobs.push(Search.fetchWikisource(word, lang, re, log));
+      if ($("srcGutenberg").checked) jobs.push(Search.fetchGutenberg(word, lang, re, log));
+      if ($("srcArchive").checked) jobs.push(Search.fetchInternetArchive(word, lang, re, log));
+      if ($("srcWiki").checked) jobs.push(Search.fetchWikipedia(word, lang, re, log));
+
+      const results = await Promise.allSettled(jobs);
+      const lists = results.filter(r => r.status === "fulfilled").map(r => r.value);
+
+      const mixed = [];
+      let idx = 0;
+      while (mixed.length < target * 2 && lists.some(l => idx < l.length)) {
+        for (const l of lists) {
+          if (idx < l.length) mixed.push(l[idx]);
+        }
+        idx++;
+      }
+
+      let unique = Engine.deduplicate(mixed);
+      const realCount = unique.length;
+      if (unique.length < target) {
+        unique.push(...Engine.getFallback(word, lang, target - unique.length));
+        log(`実在文献 ${realCount} 件 + 補完 ${target - realCount} 件`);
+      } else {
+        log(`実在文献のみで ${target} 件を確保しました！`);
+      }
+
+      passages = unique.slice(0, target);
+      frameCache.clear();
+      renderSourceList();
+      applyResolution();
+      Renderer.render(ctx, getFrame(0), getRenderOpts());
+
+      setStatus(`準備完了: ${passages.length} 件の文献を収集しました。`, 100);
+      setBusy(false);
+    }
+
+    function pickMimeType(preferMp4) {
+      const mp4Candidates = [
+        "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+        "video/mp4;codecs=h264,aac",
+        "video/mp4"
+      ];
+      const webmCandidates = [
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm"
+      ];
+      const list = preferMp4 ? [...mp4Candidates, ...webmCandidates] : [...webmCandidates, ...mp4Candidates];
+      return list.find(m => MediaRecorder.isTypeSupported(m)) || "";
+    }
+
+    function startPlayback(record) {
+      if (!passages.length || activeRun) return;
+      applyResolution();
+      const cps = Number($("cpsRange").value) || 8;
+      const opts = getRenderOpts();
+      const useFlipSfx = $("flipSfxToggle").checked;
+      const useFinalSfx = $("finalSfxToggle").checked;
+      const finalSfxType = $("finalSoundSelect").value;
+      const bitrate = Number($("qualitySelect").value) || 10_000_000;
+
+      AudioEngine.setVolume(Number($("volumeRange").value) / 100);
+
+      setBusy(true);
+      const totalCount = passages.length;
+      const totalSec = (totalCount - 1) / cps + 1.0;
+
+      Renderer.render(ctx, getFrame(0), opts);
+
+      let recorder = null;
+      const chunks = [];
+      let ext = "webm";
+
+      if (record) {
+        $("shareBanner").classList.remove("show");
+        const vStream = cv.captureStream(30);
+        const aStream = AudioEngine.getStream();
+        const combined = new MediaStream([...vStream.getVideoTracks(), ...aStream.getAudioTracks()]);
+        const preferMp4 = $("formatSelect").value === "mp4";
+        const mime = pickMimeType(preferMp4);
+        ext = mime.includes("mp4") ? "mp4" : "webm";
+
+        const recOpts = mime ? { mimeType: mime, videoBitsPerSecond: bitrate } : { videoBitsPerSecond: bitrate };
+        recorder = new MediaRecorder(combined, recOpts);
+        recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+        recorder.onstop = () => {
+          if (activeRun?.cancelled) return;
+          const word = $("wordInput").value.trim() || "clip";
+          const blob = new Blob(chunks, { type: mime || `video/${ext}` });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `TextCutVideo_${word}.${ext}`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+          // SNSシェア導線を表示
+          const shareText = encodeURIComponent(`「${word}」のテキスト・マッチカット動画を TextCutVideo で作成しました！\n#TextCutVideo #動画編集`);
+          const shareUrl = encodeURIComponent(window.location.href);
+          $("shareXLink").href = `https://twitter.com/intent/tweet?text=${shareText}&url=${shareUrl}`;
+          $("shareBanner").classList.add("show");
+        };
+        recorder.start();
+      }
+
+      const run = { cancelled: false, raf: 0 };
+      activeRun = run;
+      const t0 = performance.now();
+      let lastIdx = -1;
+
+      const finish = () => {
+        cancelAnimationFrame(run.raf);
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+        activeRun = null;
+        setBusy(false);
+        setStatus(
+          run.cancelled ? "停止しました。" : (record ? `${ext.toUpperCase()} 動画の保存が完了しました！` : "プレビュー完了。"),
+          run.cancelled ? 0 : 100
+        );
+      };
+
+      const tick = now => {
+        if (run.cancelled) return finish();
+        const elapsed = (now - t0) / 1000;
+        if (elapsed >= totalSec) {
+          Renderer.render(ctx, getFrame(totalCount - 1), opts);
+          return finish();
+        }
+        const i = Math.min(totalCount - 1, Math.floor(elapsed * cps));
+        if (i !== lastIdx) {
+          lastIdx = i;
+          if (i === totalCount - 1) {
+            if (useFinalSfx) AudioEngine.playFinal(finalSfxType);
+            else if (useFlipSfx) AudioEngine.playFlip(cps);
+          } else {
+            if (useFlipSfx) AudioEngine.playFlip(cps);
+          }
+          Renderer.render(ctx, getFrame(i), opts);
+          setStatus(record ? `書き出し中 (${i + 1}/${totalCount})` : `再生中 (${i + 1}/${totalCount})`, (elapsed / totalSec) * 100);
+        }
+        run.raf = requestAnimationFrame(tick);
+      };
+      run.raf = requestAnimationFrame(tick);
+    }
+
+    // Event Listeners
+    $("cpsRange").oninput = () => { $("cpsVal").textContent = `${$("cpsRange").value} カット/秒`; };
+    $("volumeRange").oninput = () => { $("volVal").textContent = `${$("volumeRange").value}%`; };
+    $("finalSfxToggle").onchange = () => { $("finalSoundSelect").disabled = !$("finalSfxToggle").checked; };
+
+    $("langSelect").onchange = () => {
+      const lang = $("langSelect").value;
+      const defaults = {
+        en: "Time", ja: "孤独", fr: "Temps", de: "Zeit", es: "Tiempo",
+        it: "Tempo", pt: "Tempo", ru: "Время", zh: "时间", ko: "시간", ar: "الوقت", hi: "समय"
+      };
+      const cur = $("wordInput").value.trim();
+      if (Object.values(defaults).includes(cur)) {
+        $("wordInput").value = defaults[lang] || "Time";
+      }
+      if (lang === "ja") $("dirSelect").value = "vertical";
+      else if (!["zh", "ko"].includes(lang)) $("dirSelect").value = "horizontal";
+    };
+
+    $("heroDemoEn").onclick = () => loadDemo("en");
+    $("heroDemoJa").onclick = () => loadDemo("ja");
+    $("fetchBtn").onclick = handleFetch;
+    $("playBtn").onclick = () => startPlayback(false);
+    $("exportBtn").onclick = () => startPlayback(true);
+    $("stopBtn").onclick = () => { if (activeRun) activeRun.cancelled = true; };
+    $("jsonBtn").onclick = () => {
+      const blob = new Blob([JSON.stringify(passages, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `TextCutVideo_credits_${$("wordInput").value.trim() || "list"}.json`;
+      a.click();
+    };
+
+    ["themeSelect", "dirSelect", "resSelect", "markerColor", "useMarker", "attributionToggle", "crosshairToggle"].forEach(id => {
+      $(id).addEventListener("change", () => {
+        if (passages.length && !activeRun) {
+          applyResolution();
+          Renderer.render(ctx, getFrame(0), getRenderOpts());
+        }
+      });
+    });
+
+    // Initial Render
+    passages = Engine.getFallback("Time", "en", 6);
+    applyResolution();
+    Renderer.render(ctx, getFrame(0), getRenderOpts());
+  </script>
+</body>
+</html>
